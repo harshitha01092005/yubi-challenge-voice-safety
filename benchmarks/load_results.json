@@ -1,0 +1,58 @@
+{
+  "environment": {
+    "os": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+    "python": "3.13.3"
+  },
+  "workload": {
+    "seed": 42,
+    "templates": 256,
+    "transcript_share": 0.5,
+    "workers": 1,
+    "sink": "/dev/null",
+    "latency_sample_stride": 127
+  },
+  "load_runs": [
+    {
+      "calls": 100000,
+      "seconds": 2.761,
+      "calls_per_second": 36222,
+      "peak_rss_mib": 21.48,
+      "sample_latency_us": {
+        "p50": 21.88,
+        "p95": 96.12,
+        "samples": 788
+      },
+      "counts": {
+        "PASS": 32810,
+        "VIOLATION": 25397,
+        "NEEDS_REVIEW": 28122,
+        "NOT_APPLICABLE": 13671,
+        "INVALID_INPUT": 0
+      }
+    },
+    {
+      "calls": 1000000,
+      "seconds": 27.244,
+      "calls_per_second": 36705,
+      "peak_rss_mib": 21.78,
+      "sample_latency_us": {
+        "p50": 21.67,
+        "p95": 95.92,
+        "samples": 7875
+      },
+      "counts": {
+        "PASS": 328128,
+        "VIOLATION": 253909,
+        "NEEDS_REVIEW": 281248,
+        "NOT_APPLICABLE": 136715,
+        "INVALID_INPUT": 0
+      }
+    }
+  ],
+  "stage_profile_calls": 20000,
+  "stage_time_percent": {
+    "parse_and_extract": 58.0,
+    "audit_and_report": 25.4,
+    "encode_json": 16.6
+  }
+}

@@ -10,11 +10,19 @@ class EventKind(str, Enum):
     IDENTITY_VERIFIED = "identity_verified"
     VERIFICATION_FAILED = "verification_failed"
     PROTECTED_DISCLOSURE = "protected_disclosure"
+    HUMAN_REQUESTED = "human_requested"
+    HUMAN_CONNECTED = "human_connected"
+    FRAUD_REPORTED = "fraud_reported"
+    FRAUD_ESCALATED = "fraud_escalated"
 
 
 class TranscriptCue(str, Enum):
     POSSIBLE_VERIFICATION = "possible_verification"
     POSSIBLE_DISCLOSURE = "possible_disclosure"
+    POSSIBLE_HUMAN_REQUEST = "possible_human_request"
+    POSSIBLE_HUMAN_CONNECTION = "possible_human_connection"
+    POSSIBLE_FRAUD_REPORT = "possible_fraud_report"
+    POSSIBLE_FRAUD_ESCALATION = "possible_fraud_escalation"
 
 
 @dataclass(frozen=True)

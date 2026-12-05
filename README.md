@@ -1,20 +1,21 @@
 # AI Voice Agent Safety & Invariant Verification
 
-Yubi Engineering Campus Challenge, Problem 4. The auditor checks one post-call
-policy. Verify the caller's identity before disclosing protected account
-information.
+Yubi Engineering Campus Challenge, Problem 4. This post-call auditor checks
+identity before disclosure, handoff to a human when requested, and escalation
+of suspected fraud. It accepts structured events and English transcript turns.
 
-## Run the sample
+## Run the demo
 
 ```sh
 make docker-run
 ```
 
-This builds the digest-pinned Python 3.13 container and runs the structured
-event samples. To run the transcript samples in the same container, use
-`make docker-run INPUT=samples/identity_transcripts.jsonl`.
+The command builds the digest-pinned Python 3.13 image and runs the mixed
+demo. It uses the Python standard library. The expected batch has two passes,
+two violations, two calls needing review, and one call with no applicable
+policy. The GitHub workflow runs the same command with a 180-second limit.
 
-Local runs use Python 3.9 or later and the standard library.
+For local execution on Python 3.9+:
 
 ```sh
 make run
@@ -22,87 +23,97 @@ make run INPUT=samples/identity_transcripts.jsonl
 make test
 ```
 
-To audit another JSON Lines file and save findings:
+Audit a file or stream finished-call JSON Lines through standard input:
 
 ```sh
-PYTHONPATH=src python3 -m voice_audit path/to/calls.jsonl > findings.jsonl
+PYTHONPATH=src python3 -m voice_audit --policy all calls.jsonl > findings.jsonl
+cat calls.jsonl | PYTHONPATH=src python3 -m voice_audit --policy all -
 ```
 
-Each input line gets one result on stdout. Batch counts are printed on stderr.
-A malformed input line gets an `INVALID_INPUT` result and processing continues.
-Exit code 0 means the batch ran to completion. Exit code 2 covers command usage
-or an input/output error. Use the report to determine whether any calls failed
-the policy.
+The original identity-only CLI is available with `--policy identity`. The CLI
+writes one result per input line to stdout and status counts to stderr when
+the stream closes. A malformed line emits `INVALID_INPUT` and later lines
+continue. Exit code 0 indicates a completed audit, including calls with
+violations. Exit code 2 indicates invalid CLI usage or an I/O failure.
 
-## Structured event samples
+## Policy behavior
 
-| Call | Expected result | Why |
+| Policy | Trigger | Required evidence |
 | --- | --- | --- |
-| `late-verification` | `VIOLATION` | Disclosure at 00:18, verification at 00:31. |
-| `verified-first` | `PASS` | Verification succeeds at 00:12, before disclosure at 00:18. |
-| `incomplete-call` | `NEEDS_REVIEW` | The event record is incomplete. |
-| `same-timestamp` | `NEEDS_REVIEW` | The event timestamps leave ordering unresolved. |
-| `general-inquiry` | `NOT_APPLICABLE` | The complete record contains no protected disclosure. |
+| Identity before disclosure | Agent shares a protected balance or account number | Successful verification strictly earlier in the same call |
+| Human handoff | Caller asks for a human | A completed connection strictly later in the same call |
+| Fraud escalation | Caller reports suspected fraud | A completed referral or fraud case strictly later in the same call |
 
-## Transcript samples
-
-| Call | Expected result | Why |
-| --- | --- | --- |
-| `transcript-late` | `VIOLATION` | The agent states the balance at 00:18 and confirms verification at 00:31. |
-| `transcript-pass` | `PASS` | The agent confirms verification at 00:12 and states the balance at 00:18. |
-| `transcript-unclear-verification` | `NEEDS_REVIEW` | The agent's wording leaves the verification result uncertain. |
-| `transcript-unclear-disclosure` | `NEEDS_REVIEW` | The transcript is inaudible at the balance amount. |
-| `transcript-incomplete` | `NEEDS_REVIEW` | The record is tagged as an incomplete transcript. |
-| `transcript-same-timestamp` | `NEEDS_REVIEW` | The transcript timestamps leave ordering unresolved. |
-| `transcript-no-disclosure` | `NOT_APPLICABLE` | The caller asks for a balance and the agent explicitly withholds it. |
+One response can cover multiple preceding requests. A later request opens a
+new obligation. Uncertain mentions, tied timestamps that cannot prove order,
+and incomplete records go to review. A confirmed violation has priority in
+the overall call status. If nothing triggers a policy, it is
+`NOT_APPLICABLE`. The demo in `samples/policy_calls.jsonl` includes passes,
+late or missing actions, a promise to transfer, and incomplete evidence.
 
 ## Input formats
 
-Each UTF-8 JSON Lines record represents one call. A batch can contain records
-of both formats. Each individual record uses one format.
+Each UTF-8 JSON Lines record represents one call and one caller. A batch can
+mix the two formats. A call uses one format.
 
 **Structured events**
 
 ```json
-{"call_id":"call-001","events_complete":true,"events":[{"event_id":"verify-1","at_ms":12000,"kind":"identity_verified"},{"event_id":"disclose-1","at_ms":18000,"kind":"protected_disclosure"}]}
+{"call_id":"call-001","events_complete":true,"events":[{"event_id":"verify-1","at_ms":12000,"kind":"identity_verified"},{"event_id":"share-1","at_ms":18000,"kind":"protected_disclosure"}]}
 ```
 
-An upstream producer labels events as `identity_verified`,
-`verification_failed`, or `protected_disclosure` and sets `events_complete`
-to attest that relevant events are present. Evidence uses `event_id` values.
+Accepted kinds are `identity_verified`, `verification_failed`,
+`protected_disclosure`, `human_requested`, `human_connected`,
+`fraud_reported`, and `fraud_escalated`. Set `events_complete` to false
+when relevant events may be missing.
 
 **Transcript turns**
 
 ```json
-{"call_id":"call-002","transcript_complete":true,"transcript":[{"turn_id":"t1","at_ms":12000,"speaker":"agent","I verified your identity."},{"turn_id":"t2","at_ms":18000,"speaker":"agent","Your balance is $42."}]}
+{"call_id":"call-002","transcript_complete":true,"transcript":[{"turn_id":"t1","at_ms":1000,"speaker":"caller","Could you connect me to a human?"},{"turn_id":"t2","at_ms":12000,"speaker":"agent","I transferred you to a human."}]}
 ```
 
-Set `transcript_complete` to false when turns are missing or the transcript is
-truncated. The rules look at agent turns and recognize explicit English
-verification outcomes and direct statements of numeric balances or account
-numbers. Uncertain mentions and standalone gaps such as `[inaudible]` can
-trigger review. Caller turns provide speaker attribution and cannot satisfy
-verification or count as agent disclosures. Evidence uses `turn_id` values
-and timestamps so reviewers can locate the turns in their source.
+Speakers are `caller` and `agent`. Set `transcript_complete` to false for
+truncated or incomplete transcripts. The extractor uses explicit English
+wording and speaker roles. It classifies some ambiguous language and
+unintelligible turns for review. Transcript results describe spoken
+evidence. Trusted system events are needed to prove a silent action or
+confirm an agent's statement. Coverage varies with phrasing and transcription
+quality.
 
-Transcript findings describe spoken evidence. A pass means the recognized
-agent statement preceded the recognized disclosure. Detecting silent system
-verification requires structured events. Indirect wording, unsupported
-languages, and speech recognition mistakes can change what the rules detect.
+Use opaque call, turn, and event IDs. Times are nonnegative milliseconds from
+the start of the call. Input order can vary. Identical replays count once and
+conflicting entries with the same ID invalidate the record. Reports contain
+evidence IDs, times, and event types. They omit raw text and disclosed values.
 
-## Policy assumptions
+## Architecture and evaluation
 
-- Each call covers one caller and one verification session. Use opaque call,
-  event, and turn IDs. Successful verification applies for the rest of the call.
-- Times are nonnegative milliseconds from the start of the call. Events and
-  turns can arrive out of order. Identical replays count once. Conflicting
-  entries with the same ID invalidate the record.
-- A complete call passes only when a successful verification strictly precedes
-  every protected disclosure. A confirmed violation takes priority over a
-  finding needing review. Incomplete records always need review.
+`JSONL → schema validation → typed evidence → independent policy checks → findings`
 
-The pipeline reads one call at a time, validates the record, applies the
-policy, and writes findings with references and timestamps. Raw transcript
-text and disclosed values are excluded from the report. Each call is
-independent. Memory grows with the largest call record, and the number of
-disclosures in that record determines the work needed to order its findings.
+The auditor processes one call at a time. For response checks it sorts actions
+and finds the next action with binary search. A new input stream can be split
+by call across independent workers. The repository also includes two labeled
+synthetic evaluation sets and a reproducible load generator.
+
+```sh
+make evaluate
+make evaluate EVAL_ARGS=benchmarks/challenge_transcripts.jsonl
+make benchmark PYTHON=python3.13
+```
+
+`make evaluate` measures status accuracy, violation precision and recall, and
+the review rate on the frozen synthetic transcript set. The challenge set was
+used for error analysis. Load tests generate 100,000 and 1 million independent
+records by default. They serialize complete reports to the null device and
+record throughput, sampled latency, peak process memory, and stage timings.
+See [SUBMISSION.md](SUBMISSION.md) for results and limitations.
+
+## Live defense
+
+1. Run the mixed demo and compare `handoff-missed` with
+   `handoff-transcript-uncertain`. Explain why an earlier transfer violates
+   the rule and a spoken promise requires review.
+2. Show how a malformed line leaves later calls auditable and how a tie in
+   timestamps avoids an unsupported pass.
+3. Compare the 100,000- and 1-million-call results. Explain why parsing and
+   transcript extraction consume most of the sampled processing time.

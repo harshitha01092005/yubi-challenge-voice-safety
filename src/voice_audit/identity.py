@@ -31,6 +31,14 @@ class AuditResult:
     policy_id: str = POLICY_ID
 
 
+def highest_status(statuses) -> Status:
+    observed = set(statuses)
+    for status in (Status.VIOLATION, Status.NEEDS_REVIEW, Status.PASS):
+        if status in observed:
+            return status
+    return Status.NOT_APPLICABLE
+
+
 def _assess(
     disclosure: Evidence,
     verification: Evidence | None,
@@ -82,8 +90,4 @@ def audit_identity(call: Call) -> AuditResult:
     findings = tuple(
         _assess(disclosure, first_verification, possible_verification) for disclosure in disclosures
     )
-    statuses = {finding.status for finding in findings}
-    for status in (Status.VIOLATION, Status.NEEDS_REVIEW, Status.PASS):
-        if status in statuses:
-            return AuditResult(call.call_id, status, findings)
-    raise AssertionError("each disclosure must have a finding")
+    return AuditResult(call.call_id, highest_status(finding.status for finding in findings), findings)

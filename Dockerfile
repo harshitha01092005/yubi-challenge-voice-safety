@@ -7,5 +7,5 @@ COPY src/ src/
 COPY samples/ samples/
 USER 10001:10001
 
-ENTRYPOINT ["python", "-m", "voice_audit"]
-CMD ["samples/identity_calls.jsonl"]
+ENTRYPOINT ["python", "-m", "voice_audit", "--policy", "all"]
+CMD ["samples/policy_calls.jsonl"]

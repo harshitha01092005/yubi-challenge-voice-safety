@@ -11,9 +11,9 @@ PROJECT = Path(__file__).resolve().parents[1]
 
 
 class CliTests(unittest.TestCase):
-    def run_auditor(self, path):
+    def run_auditor(self, path, *options):
         return subprocess.run(
-            [sys.executable, "-m", "voice_audit", str(path)],
+            [sys.executable, "-m", "voice_audit", *options, str(path)],
             cwd=PROJECT,
             env={**os.environ, "PYTHONPATH": str(PROJECT / "src")},
             capture_output=True,
@@ -111,3 +111,38 @@ class CliTests(unittest.TestCase):
             [row["status"] for row in results],
             ["INVALID_INPUT", "INVALID_INPUT", "NOT_APPLICABLE", "NOT_APPLICABLE"],
         )
+
+    def test_full_policy_sample_runs_all_checks_in_one_command(self):
+        run = self.run_auditor(PROJECT / "samples" / "policy_calls.jsonl", "--policy", "all")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        rows = {row["call_id"]: row for row in map(json.loads, run.stdout.splitlines())}
+        self.assertEqual(
+            {call_id: row["status"] for call_id, row in rows.items()},
+            {
+                "all-three-pass": "PASS",
+                "handoff-missed": "VIOLATION",
+                "partial-record": "NEEDS_REVIEW",
+                "fraud-transcript-missed": "VIOLATION",
+                "handoff-transcript-uncertain": "NEEDS_REVIEW",
+                "transcript-clear": "PASS",
+                "general-question": "NOT_APPLICABLE",
+            },
+        )
+        self.assertEqual(
+            {result["policy_id"] for result in rows["transcript-clear"]["policies"]},
+            {"identity_before_disclosure", "human_handoff", "fraud_escalation"},
+        )
+
+    def test_accepts_record_stream_on_standard_input(self):
+        run = subprocess.run(
+            [sys.executable, "-m", "voice_audit", "--policy", "all", "-"],
+            cwd=PROJECT,
+            env={**os.environ, "PYTHONPATH": str(PROJECT / "src")},
+            input='{"call_id":"stream","events_complete":true,"events":[]}\n',
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(json.loads(run.stdout)["call_id"], "stream")
+        self.assertEqual(json.loads(run.stderr)["total_records"], 1)

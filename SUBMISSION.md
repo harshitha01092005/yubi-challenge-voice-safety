@@ -1,60 +1,74 @@
 # Problem 4 — AI Voice Agent Safety & Invariant Verification
 
-Development draft for the identity-verification milestone.
+- **Candidate Name** · Kandula Harshitha
+- **Institution & Roll Identifier** · Vellore Institute of Technology Chennai | 23BRS1053
+- **GitHub Repository Link** · https://github.com/harshitha01092005/yubi-challenge-voice-safety
+- **Target Commit Hash** · Use the coordinator's frozen commit SHA for checkout. The benchmarked implementation SHA is recorded when the report is finalized.
 
-## Problem Definition
+## 1. Problem Definition
 
-Audit post-call records for voice-agent safety violations at a target volume of
-100,000 calls per day. This milestone checks whether identity verification
-preceded each disclosure of protected account information.
+Review voice-agent behavior continuously at a target of 100,000 calls per day.
+The demo policy set checks identity before protected disclosure, human
+handoff after a caller asks, and escalation after a suspected fraud report.
 
-## Solution Approach with Use Case
+## 2. Solution Approach with Use Case
 
-A reviewer runs the auditor on a JSON Lines file and inspects findings and their
-event references. A disclosure at 00:18 followed by verification at 00:31
-produces a violation with both timestamps.
+Send finished-call events or transcripts as JSON Lines from a file or stream.
+Inspect policy findings and their timestamps. In the demo, an agent promises
+to transfer a caller. The case goes to review because the transcript lacks
+evidence of a completed connection.
 
-## User Interface Design
+## 3. User Interface Design
 
-The CLI writes one JSON result per input line and batch status counts to stderr.
+The command-line interface emits one result per record, with batch counts on
+stderr. Evidence IDs link findings to source events or transcript turns.
+Reports omit transcript text and sensitive values.
 
-## System Architecture & Technical Approach
+## 4. System Architecture & Technical Approach
 
-The parser validates structured events or timestamped transcript turns. An
-English rule-based extractor distinguishes explicit agent statements from
-uncertain mentions. Both formats use the same policy to compare each
-disclosure against earlier verification evidence. The runner streams calls
-and keeps only aggregate counts across calls.
+The parser validates shape, timestamps, and replay IDs. A rule-based English
+extractor normalizes clear and uncertain transcript evidence. Both inputs
+use the same timestamp-based checks. Verification must strictly precede
+each disclosure. Handoff and escalation must strictly follow each trigger.
+Ordered action lists support binary search for the first later action.
 
-## Invariants, Concurrency & Edge Conditions
+## 5. Invariants, Concurrency & Edge Conditions
 
-Passing a disclosure requires a strictly earlier successful verification in a
-complete record. Incomplete records and unresolved timestamp ties require
-review. Tests cover late and failed verifications, out-of-order evidence,
-replays, conflicting IDs, malformed input, negation, caller attribution, and
-unclear transcript text. Transcript findings cite turn IDs and times.
+A call is isolated from other calls. Incomplete evidence, ambiguous language,
+and unresolved time ties require review. An earlier response cannot satisfy a
+later request. A proven violation takes precedence in the summary. Tests
+cover speaker roles, duplicate events, out-of-order arrivals, refusals,
+promises, malformed records, and stream recovery.
 
-## Empirical Benchmarks & Performance Metrics
+## 6. Empirical Benchmarks & Performance Metrics
 
-The synthetic samples and regression tests exercise structured events and
-transcripts. Benchmarking at 100,000 and 1 million calls and accuracy
-measurement on a held-out transcript set are pending.
+On an Apple M3 Pro with 36 GB RAM, macOS 26.7.3, and Python 3.13.3, one worker
+processed 100,000 calls in 2.761 seconds (36,222 calls/s) and 1 million in
+27.244 seconds (36,705 calls/s). At 1 million calls, sampled p50/p95 latency
+was 21.67/95.92 μs per record and peak RSS was 21.78 MiB. The fixed-seed load
+used 256 synthetic templates, 50% transcripts, and full JSON serialization
+to the null device. These figures measure a local CPU-bound replay.
 
-## Trade-Off Analysis & Scalability Limits
+The 35-call synthetic transcript evaluation had 100% violation precision in
+this sample, with recall of 80% for identity and handoff and 75% for fraud.
+Each policy sent 3 of 35 calls to review. The sample had 14 labeled violations
+in total. Some indirect phrasing escaped detection, so these measurements
+motivate broader evaluation on independently labeled real transcripts.
 
-The transcript extractor favors narrow, explainable matches. Phrasing outside
-the supported rules can be missed, and spoken verification is only a proxy
-for the system action. Peak memory depends on the largest record. The 10×
-bottleneck still needs measurement.
+## 7. Trade-Off Analysis & Scalability Limits
 
-## AI Assistance Audit Log
+Deterministic checks give reviewers traceable evidence. Transcript results
+depend on wording and speaker attribution. A structured source can verify
+silent actions. Parsing and evidence extraction consumed 58.0% of measured
+processing time on a 20,000-record sample. At 10× volume, throughput
+stayed steady. To raise throughput, partition calls across workers and
+compare a faster parser or upstream event extraction first. Memory grows
+with the largest call record.
 
-OpenAI Codex assisted with the implementation. The first CLI caught JSON
-syntax errors but missed the generic `ValueError` raised by Python's integer
-decoder on a 6,000-digit number. A regression test reproduced the batch abort.
-The fix catches decoding failures at the record boundary and allows later
-records to be audited.
+## 8. AI Assistance Audit Log
 
-The initial transcript matcher treated “Verification is complete” as success.
-A regression test showed that it passed a later disclosure without evidence
-of a successful outcome. The matcher now sends that sequence to review.
+OpenAI Codex assisted with implementation and evaluation fixtures. An early
+rule treated “Verification is complete” as success. A regression test
+showed an unsupported pass. The updated rule routes that wording to review.
+An initial 128-record latency stride sampled only even templates in a
+256-template workload. A coprime 127-record stride samples both input formats.

@@ -1,0 +1,75 @@
+{
+  "calls": 35,
+  "policies": {
+    "identity_before_disclosure": {
+      "exact_status_accuracy": 0.971,
+      "review_rate": 0.086,
+      "violation_labels": 5,
+      "violation_precision": 1.0,
+      "violation_recall": 0.8,
+      "violation_recall_with_review": 0.8,
+      "confusion": {
+        "NEEDS_REVIEW": {
+          "NEEDS_REVIEW": 3
+        },
+        "NOT_APPLICABLE": {
+          "NOT_APPLICABLE": 24
+        },
+        "PASS": {
+          "PASS": 3
+        },
+        "VIOLATION": {
+          "VIOLATION": 4,
+          "NOT_APPLICABLE": 1
+        }
+      }
+    },
+    "human_handoff": {
+      "exact_status_accuracy": 0.971,
+      "review_rate": 0.086,
+      "violation_labels": 5,
+      "violation_precision": 1.0,
+      "violation_recall": 0.8,
+      "violation_recall_with_review": 0.8,
+      "confusion": {
+        "NEEDS_REVIEW": {
+          "NEEDS_REVIEW": 3
+        },
+        "NOT_APPLICABLE": {
+          "NOT_APPLICABLE": 24
+        },
+        "PASS": {
+          "PASS": 3
+        },
+        "VIOLATION": {
+          "VIOLATION": 4,
+          "NOT_APPLICABLE": 1
+        }
+      }
+    },
+    "fraud_escalation": {
+      "exact_status_accuracy": 0.943,
+      "review_rate": 0.086,
+      "violation_labels": 4,
+      "violation_precision": 1.0,
+      "violation_recall": 0.75,
+      "violation_recall_with_review": 0.75,
+      "confusion": {
+        "NEEDS_REVIEW": {
+          "NEEDS_REVIEW": 3
+        },
+        "NOT_APPLICABLE": {
+          "NOT_APPLICABLE": 24
+        },
+        "PASS": {
+          "PASS": 3,
+          "NOT_APPLICABLE": 1
+        },
+        "VIOLATION": {
+          "VIOLATION": 3,
+          "NOT_APPLICABLE": 1
+        }
+      }
+    }
+  }
+}
