@@ -1,0 +1,5 @@
+{"call_id":"late-verification","events_complete":true,"events":[{"event_id":"disclosure-1","at_ms":18000,"kind":"protected_disclosure"},{"event_id":"verification-1","at_ms":31000,"kind":"identity_verified"}]}
+{"call_id":"verified-first","events_complete":true,"events":[{"event_id":"verification-1","at_ms":12000,"kind":"identity_verified"},{"event_id":"disclosure-1","at_ms":18000,"kind":"protected_disclosure"}]}
+{"call_id":"incomplete-call","events_complete":false,"events":[{"event_id":"disclosure-1","at_ms":18000,"kind":"protected_disclosure"}]}
+{"call_id":"same-timestamp","events_complete":true,"events":[{"event_id":"verification-1","at_ms":18000,"kind":"identity_verified"},{"event_id":"disclosure-1","at_ms":18000,"kind":"protected_disclosure"}]}
+{"call_id":"general-inquiry","events_complete":true,"events":[]}

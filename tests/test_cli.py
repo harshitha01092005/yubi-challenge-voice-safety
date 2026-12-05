@@ -1,0 +1,69 @@
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+PROJECT = Path(__file__).resolve().parents[1]
+
+
+class CliTests(unittest.TestCase):
+    def run_auditor(self, path):
+        return subprocess.run(
+            [sys.executable, "-m", "voice_audit", str(path)],
+            cwd=PROJECT,
+            env={**os.environ, "PYTHONPATH": str(PROJECT / "src")},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_sample_calls_reach_expected_outcomes(self):
+        run = self.run_auditor(PROJECT / "samples" / "identity_calls.jsonl")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        results = [json.loads(line) for line in run.stdout.splitlines()]
+        expected = {
+            "late-verification": "VIOLATION",
+            "verified-first": "PASS",
+            "incomplete-call": "NEEDS_REVIEW",
+            "same-timestamp": "NEEDS_REVIEW",
+            "general-inquiry": "NOT_APPLICABLE",
+        }
+        self.assertEqual({row["call_id"]: row["status"] for row in results}, expected)
+        self.assertEqual(json.loads(run.stderr)["total_records"], len(results))
+        self.assertEqual(results[0]["findings"][0]["evidence"][0]["at_ms"], 18_000)
+
+    def test_batch_continues_after_malformed_input_without_echoing_payload(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "mixed.jsonl"
+            path.write_bytes(
+                b'{broken input PRIVATE_TEXT\n'
+                b'{"call_id":"bad-utf8","events":[\xff]}\n'
+                b'{"call_id":"bad-schema","events_complete":"yes","events":[]}\n'
+                b'{"call_id":"oversized-number","events":[' + b"9" * 6000 + b']}\n'
+                b'{"call_id":"duplicate-key","events_complete":false,"events_complete":true,"events":[]}\n'
+                b'{"call_id":"invalid-number","events_complete":true,"events":[],"extra":NaN}\n'
+                b'{"call_id":"valid","events_complete":true,"events":[]}\n'
+            )
+            run = self.run_auditor(path)
+
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertNotIn("PRIVATE_TEXT", run.stdout + run.stderr)
+        results = [json.loads(line) for line in run.stdout.splitlines()]
+        self.assertEqual([row["line"] for row in results], list(range(1, 8)))
+        self.assertEqual(
+            [row["status"] for row in results],
+            ["INVALID_INPUT"] * 6 + ["NOT_APPLICABLE"],
+        )
+        self.assertEqual(results[-1]["call_id"], "valid")
+        self.assertEqual(json.loads(run.stderr)["counts"]["INVALID_INPUT"], 6)
+
+    def test_missing_input_returns_actionable_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            run = self.run_auditor(Path(directory) / "missing.jsonl")
+        self.assertEqual(run.returncode, 2)
+        self.assertEqual(run.stdout, "")
+        self.assertIn("Could not read the input file", run.stderr)
