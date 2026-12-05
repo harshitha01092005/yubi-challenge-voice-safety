@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Voice audit reviewer</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="page header-content">
+      <div class="identity">
+        <div class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <div><h1>Voice audit</h1><p>Yubi Engineering Campus Challenge</p></div>
+      </div>
+      <span class="mode"><span aria-hidden="true"></span> Local reviewer</span>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="overview" aria-labelledby="overview-title">
+      <div>
+        <h2 id="overview-title">Audit overview</h2>
+        <p>Review identity verification, human handoff, and fraud escalation across a call batch.</p>
+      </div>
+      <button type="button" class="secondary" id="download" disabled>Download findings</button>
+    </section>
+
+    <dl class="metrics" aria-label="Batch totals">
+      <div><dt>Calls audited</dt><dd id="total">0</dd></div>
+      <div class="red"><dt>Violations</dt><dd id="violations">0</dd></div>
+      <div class="amber"><dt>Needs review</dt><dd id="review">0</dd></div>
+      <div class="green"><dt>Passed</dt><dd id="passed">0</dd></div>
+    </dl>
+
+    <div class="layout">
+      <section class="panel input-panel" aria-labelledby="input-title">
+        <h2 id="input-title">Audit input</h2>
+        <p class="muted">Use a JSON Lines file with call events or timestamped transcripts.</p>
+        <div class="input-actions">
+          <button type="button" id="load-demo" class="secondary">Load demo</button>
+          <button type="button" id="choose-file" class="secondary">Choose file</button>
+          <input type="file" id="file" accept=".jsonl,.ndjson,application/x-ndjson" hidden>
+        </div>
+        <label for="payload">JSON Lines</label>
+        <textarea id="payload" spellcheck="false" autocomplete="off" rows="9"
+          aria-describedby="limits"></textarea>
+        <p class="limits" id="limits">Up to 1,000 calls or 1 MiB. Data stays on this computer.</p>
+        <button type="button" class="primary" id="audit">Run audit</button>
+        <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
+      </section>
+
+      <div class="results">
+        <section class="panel" aria-labelledby="calls-title">
+          <div class="panel-heading">
+            <div><h2 id="calls-title">Calls</h2><p class="muted" id="call-count">0 calls</p></div>
+            <div class="filter">
+              <label for="status-filter">Outcome</label>
+              <select id="status-filter">
+                <option value="">All outcomes</option>
+                <option value="VIOLATION">Violations</option>
+                <option value="NEEDS_REVIEW">Needs review</option>
+                <option value="PASS">Passed</option>
+                <option value="NOT_APPLICABLE">No applicable policy</option>
+                <option value="INVALID_INPUT">Invalid input</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead><tr><th scope="col">Call ID</th><th scope="col">Outcome</th><th scope="col">Flags</th></tr></thead>
+              <tbody id="calls"><tr><td colspan="3" class="empty">Run an audit to see calls.</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel detail" aria-labelledby="detail-title">
+          <div class="panel-heading">
+            <div><h2 id="detail-title">Finding details</h2><p class="muted" id="detail-call">Select a call to inspect its policies.</p></div>
+            <div id="detail-status"></div>
+          </div>
+          <div id="findings"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

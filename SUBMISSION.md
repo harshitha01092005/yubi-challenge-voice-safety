@@ -3,7 +3,7 @@
 - **Candidate Name** · Kandula Harshitha
 - **Institution & Roll Identifier** · Vellore Institute of Technology Chennai | 23BRS1053
 - **GitHub Repository Link** · https://github.com/harshitha01092005/yubi-challenge-voice-safety
-- **Target Commit Hash** · Use the coordinator's frozen commit SHA for checkout. The benchmarked implementation SHA is recorded when the report is finalized.
+- **Target Commit Hash** · `ce2aa99680874a630f00e3c91091d7d5a2605c2d` for the benchmarked audit engine. The coordinator submission supplies the exact checkout SHA for the full repository snapshot.
 
 ## 1. Problem Definition
 
@@ -22,7 +22,8 @@ evidence of a completed connection.
 
 The command-line interface emits one result per record, with batch counts on
 stderr. Evidence IDs link findings to source events or transcript turns.
-Reports omit transcript text and sensitive values.
+The local dashboard accepts small batches, filters findings by outcome, and
+exports JSON Lines. Reports omit transcript text and sensitive values.
 
 ## 4. System Architecture & Technical Approach
 
@@ -48,6 +49,8 @@ processed 100,000 calls in 2.761 seconds (36,222 calls/s) and 1 million in
 was 21.67/95.92 μs per record and peak RSS was 21.78 MiB. The fixed-seed load
 used 256 synthetic templates, 50% transcripts, and full JSON serialization
 to the null device. These figures measure a local CPU-bound replay.
+GitHub Actions built and ran the pinned Docker demo within the three-minute
+limit.
 
 The 35-call synthetic transcript evaluation had 100% violation precision in
 this sample, with recall of 80% for identity and handoff and 75% for fraud.

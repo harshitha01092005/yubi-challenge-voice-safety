@@ -1,8 +1,9 @@
 PYTHON ?= python3
 IMAGE ?= yubi-voice-audit
 INPUT ?= samples/policy_calls.jsonl
+PORT ?= 8765
 
-.PHONY: run test docker-run benchmark evaluate
+.PHONY: run test docker-run benchmark evaluate web
 run:
 	@PYTHONPATH=src $(PYTHON) -m voice_audit --policy all "$(INPUT)"
 
@@ -14,6 +15,9 @@ benchmark:
 
 evaluate:
 	@PYTHONPATH=src $(PYTHON) benchmarks/evaluate.py $(EVAL_ARGS)
+
+web:
+	@PYTHONPATH=src $(PYTHON) -m voice_audit.web --port "$(PORT)"
 
 docker-run:
 	@docker build --tag $(IMAGE) . >&2

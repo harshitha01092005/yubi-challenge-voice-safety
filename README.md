@@ -36,6 +36,18 @@ the stream closes. A malformed line emits `INVALID_INPUT` and later lines
 continue. Exit code 0 indicates a completed audit, including calls with
 violations. Exit code 2 indicates invalid CLI usage or an I/O failure.
 
+## Reviewer dashboard
+
+```sh
+make web
+```
+
+Open <http://127.0.0.1:8765>. The dashboard opens with the mixed demo. Upload
+or paste JSON Lines, run the audit, filter by outcome, inspect timestamped
+evidence, and download the findings. The server listens on loopback and does
+not persist uploads. The browser accepts up to 1,000 records or 1 MiB per
+batch. The streaming CLI handles larger inputs.
+
 ## Policy behavior
 
 | Policy | Trigger | Required evidence |
@@ -106,7 +118,9 @@ the review rate on the frozen synthetic transcript set. The challenge set was
 used for error analysis. Load tests generate 100,000 and 1 million independent
 records by default. They serialize complete reports to the null device and
 record throughput, sampled latency, peak process memory, and stage timings.
-See [SUBMISSION.md](SUBMISSION.md) for results and limitations.
+See [SUBMISSION.md](SUBMISSION.md) for results and limitations, and
+[GitHub checks](https://github.com/harshitha01092005/yubi-challenge-voice-safety/actions/workflows/verify.yml)
+for the pinned container verification.
 
 ## Live defense
 
