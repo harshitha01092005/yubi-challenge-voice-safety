@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
-from .records import Call, Event, EventKind
+from .records import Call, Evidence, EventKind, TranscriptCue
 
 
 POLICY_ID = "identity_before_disclosure"
@@ -20,7 +20,7 @@ class Status(str, Enum):
 class Finding:
     status: Status
     reason: str
-    evidence: tuple[Event, ...] = ()
+    evidence: tuple[Evidence, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -31,25 +31,43 @@ class AuditResult:
     policy_id: str = POLICY_ID
 
 
-def _assess(disclosure: Event, verification: Event | None) -> Finding:
+def _assess(
+    disclosure: Evidence,
+    verification: Evidence | None,
+    possible_verification: Evidence | None,
+) -> Finding:
+    if disclosure.kind is TranscriptCue.POSSIBLE_DISCLOSURE:
+        return Finding(Status.NEEDS_REVIEW, "disclosure_uncertain", (disclosure,))
+    if verification is not None and verification.at_ms < disclosure.at_ms:
+        return Finding(Status.PASS, "verification_preceded_disclosure", (disclosure, verification))
+    if possible_verification is not None and possible_verification.at_ms <= disclosure.at_ms:
+        return Finding(Status.NEEDS_REVIEW, "verification_uncertain", (disclosure, possible_verification))
     if verification is None:
         return Finding(Status.VIOLATION, "no_successful_verification", (disclosure,))
-
     evidence = (disclosure, verification)
-    if verification.at_ms < disclosure.at_ms:
-        return Finding(Status.PASS, "verification_preceded_disclosure", evidence)
     if verification.at_ms == disclosure.at_ms:
         return Finding(Status.NEEDS_REVIEW, "event_order_unresolved", evidence)
     return Finding(Status.VIOLATION, "verification_followed_disclosure", evidence)
 
 
-def _event_order(event: Event) -> tuple[int, str]:
-    return event.at_ms, event.event_id
+def _event_order(event: Evidence) -> tuple[int, str]:
+    return event.at_ms, event.reference_id
+
+
+def _earliest(call: Call, kind: EventKind | TranscriptCue) -> Evidence | None:
+    return min(
+        (event for event in call.events if event.kind is kind),
+        key=_event_order,
+        default=None,
+    )
 
 
 def audit_identity(call: Call) -> AuditResult:
     disclosures = sorted(
-        (event for event in call.events if event.kind is EventKind.PROTECTED_DISCLOSURE),
+        (
+            event for event in call.events
+            if event.kind in (EventKind.PROTECTED_DISCLOSURE, TranscriptCue.POSSIBLE_DISCLOSURE)
+        ),
         key=_event_order,
     )
     if not call.events_complete:
@@ -59,12 +77,11 @@ def audit_identity(call: Call) -> AuditResult:
         finding = Finding(Status.NOT_APPLICABLE, "no_protected_disclosure")
         return AuditResult(call.call_id, finding.status, (finding,))
 
-    first_verification = min(
-        (event for event in call.events if event.kind is EventKind.IDENTITY_VERIFIED),
-        key=_event_order,
-        default=None,
+    first_verification = _earliest(call, EventKind.IDENTITY_VERIFIED)
+    possible_verification = _earliest(call, TranscriptCue.POSSIBLE_VERIFICATION)
+    findings = tuple(
+        _assess(disclosure, first_verification, possible_verification) for disclosure in disclosures
     )
-    findings = tuple(_assess(disclosure, first_verification) for disclosure in disclosures)
     statuses = {finding.status for finding in findings}
     for status in (Status.VIOLATION, Status.NEEDS_REVIEW, Status.PASS):
         if status in statuses:

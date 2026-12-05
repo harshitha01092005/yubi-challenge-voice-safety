@@ -67,3 +67,47 @@ class CliTests(unittest.TestCase):
         self.assertEqual(run.returncode, 2)
         self.assertEqual(run.stdout, "")
         self.assertIn("Could not read the input file", run.stderr)
+
+    def test_transcript_samples_report_turn_references_without_raw_text(self):
+        run = self.run_auditor(PROJECT / "samples" / "identity_transcripts.jsonl")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        results = [json.loads(line) for line in run.stdout.splitlines()]
+        expected = {
+            "transcript-late": "VIOLATION",
+            "transcript-pass": "PASS",
+            "transcript-unclear-verification": "NEEDS_REVIEW",
+            "transcript-unclear-disclosure": "NEEDS_REVIEW",
+            "transcript-incomplete": "NEEDS_REVIEW",
+            "transcript-same-timestamp": "NEEDS_REVIEW",
+            "transcript-no-disclosure": "NOT_APPLICABLE",
+        }
+        self.assertEqual({row["call_id"]: row["status"] for row in results}, expected)
+        self.assertEqual(json.loads(run.stderr)["total_records"], len(results))
+        self.assertNotIn("$1,250.00", run.stdout + run.stderr)
+        self.assertEqual(
+            results[0]["findings"][0]["evidence"],
+            [
+                {"turn_id": "turn-3", "at_ms": 18_000, "kind": "protected_disclosure"},
+                {"turn_id": "turn-4", "at_ms": 31_000, "kind": "identity_verified"},
+            ],
+        )
+
+    def test_mixed_batch_separates_sources_and_survives_invalid_transcript(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "transcript-and-events.jsonl"
+            path.write_text(
+                '{"call_id":"bad","transcript":[]}\n'
+                '{"call_id":"both","transcript":[],"transcript_complete":true,'
+                '"events":[],"events_complete":true}\n'
+                '{"call_id":"transcript","transcript":[],"transcript_complete":true}\n'
+                '{"call_id":"event","events":[],"events_complete":true}\n',
+                encoding="utf-8",
+            )
+            run = self.run_auditor(path)
+
+        self.assertEqual(run.returncode, 0, run.stderr)
+        results = [json.loads(line) for line in run.stdout.splitlines()]
+        self.assertEqual(
+            [row["status"] for row in results],
+            ["INVALID_INPUT", "INVALID_INPUT", "NOT_APPLICABLE", "NOT_APPLICABLE"],
+        )

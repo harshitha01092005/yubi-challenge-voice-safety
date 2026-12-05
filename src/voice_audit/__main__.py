@@ -6,6 +6,7 @@ import sys
 
 from .identity import Status, audit_identity
 from .records import RecordError, parse_call
+from .transcripts import parse_transcript
 
 
 def _unique_object(pairs):
@@ -30,12 +31,14 @@ def _read_record(line):
         )
     except (ValueError, RecursionError):
         raise RecordError("invalid_json_record") from None
+    if isinstance(data, dict) and ("transcript" in data or "transcript_complete" in data):
+        return parse_transcript(data)
     return parse_call(data)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Audit identity verification before disclosure.")
-    parser.add_argument("input", type=Path, help="UTF-8 JSON Lines file with structured call events")
+    parser.add_argument("input", type=Path, help="UTF-8 JSON Lines file with call events or transcripts")
     args = parser.parse_args()
 
     counts = {status.value: 0 for status in Status}
